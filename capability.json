@@ -1,0 +1,299 @@
+{
+  "schemaVersion": "1",
+  "name": "@nuxt-layers/content-security",
+  "version": "0.0.0",
+  "classification": "platform",
+  "status": "target-contract",
+  "provides": [
+    {
+      "capability": "ContentSecurity",
+      "contractVersion": "1",
+      "interfaces": [
+        "assessment-request",
+        "scanner-finding",
+        "rescan",
+        "eligibility",
+        "assessment-lifecycle",
+        "assessment-query",
+        "detector-qualification",
+        "coverage",
+        "profile-settings",
+        "assessment-events",
+        "assessment-reporting",
+        "privacy-disposition",
+        "content-security-api",
+        "content-security-errors",
+        "operator-presentation",
+        "help-resources",
+        "internationalisation-resources"
+      ]
+    }
+  ],
+  "requires": [
+    {
+      "capability": "Clock",
+      "contractVersion": "1",
+      "optional": false,
+      "interfaces": [
+        "current-time",
+        "temporal-validation",
+        "durations-and-intervals"
+      ],
+      "purpose": "Trusted current time and temporal semantics."
+    },
+    {
+      "capability": "UUIDGenerator",
+      "contractVersion": "1",
+      "optional": false,
+      "interfaces": [
+        "generate-uuid"
+      ],
+      "purpose": "Opaque owned identifiers."
+    },
+    {
+      "capability": "ErrorNormalisation",
+      "contractVersion": "1",
+      "optional": false,
+      "interfaces": [
+        "normalise-error",
+        "format-standard-error"
+      ],
+      "purpose": "Canonical error definitions and safe normalisation."
+    },
+    {
+      "capability": "IAMIntegration",
+      "contractVersion": "1",
+      "optional": false,
+      "interfaces": [
+        "caller-resolution",
+        "access-decision-port"
+      ],
+      "purpose": "Trusted scoped authority and assurance through host ports."
+    },
+    {
+      "capability": "Configuration",
+      "contractVersion": "2",
+      "optional": false,
+      "interfaces": [
+        "setting-declaration",
+        "effective-settings",
+        "configuration-revision",
+        "configuration-resource-context"
+      ],
+      "purpose": "Effective governed settings and approval revisions."
+    },
+    {
+      "capability": "Audit",
+      "contractVersion": "1",
+      "optional": false,
+      "interfaces": [
+        "evidence-definition",
+        "evidence-intake",
+        "coverage-and-reconciliation"
+      ],
+      "purpose": "Independent evidence gate and receipt."
+    },
+    {
+      "capability": "Logging",
+      "contractVersion": "1",
+      "optional": false,
+      "interfaces": [
+        "diagnostic-definitions",
+        "diagnostic-intake",
+        "diagnostic-receipt"
+      ],
+      "purpose": "Operational diagnostics; failures independently observable."
+    },
+    {
+      "capability": "MessageQueue",
+      "contractVersion": "1",
+      "optional": false,
+      "interfaces": [
+        "message-handoff",
+        "consumer-acknowledgement",
+        "subscription-routing"
+      ],
+      "purpose": "Durable event delivery from owner outbox."
+    },
+    {
+      "capability": "Scheduler",
+      "contractVersion": "1",
+      "optional": false,
+      "interfaces": [
+        "schedule-registration",
+        "occurrence-dispatch",
+        "execution-reconciliation"
+      ],
+      "purpose": "Durable due execution."
+    },
+    {
+      "capability": "Cryptographic",
+      "contractVersion": "1",
+      "optional": false,
+      "interfaces": [
+        "content-digests",
+        "cryptographic-profiles"
+      ],
+      "purpose": "Approved digest and integrity primitives."
+    },
+    {
+      "capability": "LegalCompliance",
+      "contractVersion": "1",
+      "optional": true,
+      "interfaces": [
+        "qualified-constraint",
+        "hold-instruction"
+      ],
+      "purpose": "Applicable qualified legal duties."
+    },
+    {
+      "capability": "Privacy",
+      "contractVersion": "1",
+      "optional": true,
+      "interfaces": [
+        "disclosure-constraint",
+        "retention-coordination",
+        "rights-request"
+      ],
+      "purpose": "Qualified processing, rights and holds."
+    },
+    {
+      "capability": "Integrations",
+      "contractVersion": "1",
+      "optional": true,
+      "interfaces": [
+        "provider-operation"
+      ],
+      "purpose": "Approved external detector mode."
+    },
+    {
+      "capability": "StorageService",
+      "contractVersion": "2",
+      "optional": true,
+      "interfaces": [
+        "file-delivery",
+        "byte-integrity",
+        "protection-and-recovery"
+      ],
+      "purpose": "Scoped reference material where source selects Storage."
+    },
+    {
+      "capability": "Reporting",
+      "contractVersion": "1",
+      "optional": true,
+      "interfaces": [
+        "report-source"
+      ],
+      "purpose": "Minimised report contributions."
+    },
+    {
+      "capability": "Observability",
+      "contractVersion": "1",
+      "optional": true,
+      "interfaces": [
+        "signal-intake"
+      ],
+      "purpose": "Safe operational signals."
+    },
+    {
+      "capability": "Caching",
+      "contractVersion": "1",
+      "optional": true,
+      "interfaces": [
+        "namespace-declaration",
+        "cache-read",
+        "cache-write",
+        "cache-invalidation"
+      ],
+      "purpose": "Bounded non-sensitive cache."
+    },
+    {
+      "capability": "SemanticPresentationTheme",
+      "contractVersion": "1",
+      "optional": true,
+      "purpose": "Effective theme for optional workspace."
+    },
+    {
+      "capability": "UI",
+      "contractVersion": "1",
+      "optional": true,
+      "interfaces": [
+        "component-library",
+        "interaction-primitives"
+      ],
+      "purpose": "Shared components for optional workspace."
+    }
+  ],
+  "publicExports": [
+    ".",
+    "./core",
+    "./nuxt"
+  ],
+  "ports": [
+    {
+      "port": "pool",
+      "optional": false,
+      "purpose": "Scoped application PostgreSQL transaction and owner schema"
+    },
+    {
+      "port": "authority",
+      "optional": false
+    },
+    {
+      "port": "clock",
+      "optional": false
+    },
+    {
+      "port": "configuration",
+      "optional": false
+    },
+    {
+      "port": "audit",
+      "optional": false
+    },
+    {
+      "port": "logging",
+      "optional": false
+    },
+    {
+      "port": "events",
+      "optional": false
+    },
+    {
+      "port": "detectors",
+      "optional": false
+    },
+    {
+      "port": "inspection",
+      "optional": false
+    },
+    {
+      "port": "legal",
+      "optional": true
+    },
+    {
+      "port": "privacy",
+      "optional": true
+    },
+    {
+      "port": "integrations",
+      "optional": true,
+      "purpose": "Approved external detector mode; unavailable until reconciled"
+    },
+    {
+      "port": "observability",
+      "optional": true,
+      "purpose": "Non-authoritative qualified signals"
+    },
+    {
+      "port": "cache",
+      "optional": true,
+      "purpose": "Disposable non-sensitive scoped projections"
+    }
+  ],
+  "integration": {
+    "composition": "composeContentSecurity",
+    "nuxt": "composeContentSecurityNuxt",
+    "lifecycle": "initialise, readiness, relay, tasks, shutdown"
+  }
+}

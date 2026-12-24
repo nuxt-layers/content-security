@@ -7,11 +7,11 @@
 | Status | Target contract for independent rebuild; no implementation, release or verification exists in this repository |
 | Authority | Content Security conceptual design and governing architecture (see [RESOURCES.md](RESOURCES.md)) |
 
-This is the integration handover, not an operational security guarantee. Normative behavioural requirements in §§1–7 are carried forward from the approved design, with concrete target declarations in §8. §9 preserves the existing Storage and UUID facets. All other paths are private. A source owns its material, admission, exposure and enforcement; no assessment grants permission.
+This is the integration handover, not an operational security guarantee. Normative behavioural requirements in §§1–7 are carried forward from the approved design, with concrete target declarations in §8. §9 preserves the existing Storage, UUID and Comments Engine facets. All other paths are private. A source owns its material, admission, exposure and enforcement; no assessment grants permission.
 
 ## Install and compose
 
-After implementation and acceptance, use the normal Git dependency `github:nuxt-layers/content-security#master` and the accepted resolved commit in the lockfile. The headless server package exposes `@nuxt-layers/content-security/core` (and equivalent root export); no browser or Nuxt dependency is required for this mode. Optional Nuxt extension `@nuxt-layers/content-security/nuxt` provides the same service and optional workspace/HTTP surface; no direct private imports or duplicate runtime. The target composition and lifecycle are defined in §8. No package is currently installable.
+After implementation and acceptance, use the normal Git dependency `github:nuxt-layers/content-security#master` and the accepted resolved commit in the lockfile. The headless server package exposes `@nuxt-layers/content-security/core` (and equivalent root export); no browser or Nuxt dependency is required for this mode. Optional Nuxt extension `@nuxt-layers/content-security/nuxt` provides the same service and optional workspace/HTTP surface; no direct private imports or duplicate runtime. The public `@nuxt-layers/content-security/contracts` entry exposes type-only declarations for independent consumption, including the top-level `StorageEligibilityFacet` and `CommentAssessmentBinding` aliases. No server runtime, scanner code, secret, browser grant or private imports are exposed by this entry. The target composition and lifecycle are defined in §8. No package is currently installable.
 
 Content Security assesses untrusted content before admission or exposure and reassesses existing content when its risk changes. It provides reusable, qualified technical evidence, not permission to publish or a finding of illegality.
 
@@ -231,7 +231,8 @@ Apply accepted ADR-0001/0002/0005/0009/0011/0012/0016/0017/0018/0019/0020/0022, 
 |---|---|---|---|
 | Clock and UUID Generator | trusted instant/durations; opaque IDs | required | authoritative validity/deadlines/identifiers; refuse affected commitments if unavailable; monotonic elapsed limits still stop work |
 | Error Normalisation | schema-1 catalogue and safe projections | required | typed source errors; generic fail-safe projection if invalid, no raw fallback |
-| IAM suite (host-supplied) | caller, authorisation, scope, assurance, required procedure evidence | required | resource decisions and revocation; refuse if missing; no duplicate IAM |
+| IAM suite (host-supplied) | caller, authorisation, scope and qualified assurance | required | resource decisions and revocation; refuse if missing; no duplicate IAM or procedure engine |
+| Policy / Workflow | independently qualified applicable procedure requirements and current exact-intent approval outcome | conditional mandatory where governed actions require qualification/procedure | refuse unknown applicability or missing/stale required completion; no IAM/Workflow duplication |
 | Configuration | declarations and effective scoped revisions, approvals | required | validate applicable settings; refuse affected check/activation on invalid or missing revision |
 | Audit | source evidence submission and independent receipt | required | gate sensitive actions, durable intent/reconciliation for committed effects |
 | Logging | redacted diagnostics | required operational contract | record degradation independently; no rollback of committed effect |
@@ -340,8 +341,8 @@ export type Inspection = { kind: 'reference'; grant: Grant } |
   { kind: 'stream'; body: AsyncIterable<Uint8Array>; grant: Grant }
 export type Context = { scope: Partition; actor: Ref; purpose: Code;
   correlationId: Id; deadline: Instant; procedureRef?: Ref }
-export type Command = { idempotencyKey: Id; expectedRevision: Revision; reason: Code }
-export type NewCommand = { idempotencyKey: Id; reason: Code }
+export type Command = { idempotencyKey: Id; expectedRevision: Revision; reason: Code; procedureRef?: Ref }
+export type NewCommand = { idempotencyKey: Id; reason: Code; procedureRef?: Ref }
 export type JobState = 'accepted'|'running'|'retry-wait'|'completed'|'failed'|'cancelled'|'expired'
 export type Validity = 'current'|'stale'|'revoked'|'superseded'
 export type Decision = 'satisfied'|'indicator'|'incomplete'
@@ -519,24 +520,28 @@ The methods and paths in §3 are exact. POST requests serialize `{schemaVersion:
 
 ### Composition and supplied boundaries
 
-The headless service is a server-only TypeScript runtime. The host supplies a pg-compatible pool for the owner schema, required trusted scoped providers, qualified execution resources, source authority and startup choices. No source-specific business logic or provider credentials are embedded in the service public API. The following target owner ports are not new upstream provider protocols: map only verified published supplier operations (see reconciliation register). Providers lacking a complete compatible binding remain unavailable; no production substitute.
+The headless service is a server-only TypeScript runtime. The host supplies a pg-compatible pool for the owner schema, required trusted scoped providers, qualified execution resources, source authority and startup choices. Each registered source provides only its own source contribution; the host does not write a scanner adapter. ReportSource is a source contribution of Content Security, not a required live Reporting dependency. No source-specific business logic or provider credentials are embedded in the service public API. The following target owner ports are not new upstream provider protocols: map only verified published supplier operations (see reconciliation register). Providers lacking a complete compatible binding remain unavailable; no production substitute.
 
 ~~~ts
 export type Pool = { connect(): Promise<{ query(text: string, values?: readonly unknown[]):
   Promise<{ rows: readonly Record<string, unknown>[]; rowCount?: number | null }>; release(): void }> }
 export type Caller = { scope: Partition; principal: Ref; subjectId: Id | null;
-  service?: Ref; assurance: { phishingResistant: boolean; authenticatedAt?: Instant; evidence: Ref } }
-export type AuthorityDecision = { allowed: boolean; reason: Code; reference?: Ref; validUntil?: Instant }
+  kind: 'person'|'service'|'guest'; service?: Ref;
+  assurance: { level: 'aal1'|'aal2'|null; phishingResistant: boolean;
+    authenticatedAt?: Instant; phishingResistantAt?: Instant; expiresAt: Instant; evidence: Ref } }
+export type AuthorityDecision = { allowed: true; reason: Code; reference: Ref; validUntil: Instant } |
+  { allowed: false; reason: Code; reference?: Ref; validUntil?: never }
 export interface AuthorityPort<E> {
   resolveCaller(e: E): Promise<Caller | null>
   decide(caller: Caller, action: string, resource: { scope: Partition; owner: Id;
     type: Code; id?: Id; revision?: Revision; source?: Ref }): Promise<AuthorityDecision>
-  verifyProcedure(caller: Caller, input: { operation: string; target: Ref;
-    intentDigest: Digest; procedureRef: Ref }): Promise<boolean>
 }
 export type TimeReading = { instant: Instant; assuranceRef: Ref; validUntil: Instant;
   quality: 'qualified'|'unavailable' }
 export interface ClockPort { now(): Promise<TimeReading>; monotonicMs(): number }
+export type SourceRegistration = { owner: Id; scope: Partition;
+  resourceTypes: readonly Code[]; materialFormats: readonly Code[];
+  registrationRevision: Revision; authorityRef: Ref }
 export interface SourceInspectionPort {
   open(c: Caller, input: { scope: Scope; material: Material; grant: Grant;
     deadline: Instant }): Promise<Result<{ body: AsyncIterable<Uint8Array>; grant: Grant }>>
@@ -548,18 +553,45 @@ export interface DetectorExecutionPort {
     deadline: Instant; limits: Limits; signal: AbortSignal }): Promise<Result<Finding>>
   dispose(attemptId: Id): Promise<Result<{ disposition: 'confirmed'|'unknown'; receipt?: Ref }>>
 }
-export interface PolicyPort {
+export interface ConfigurationPort {
   resolve(c: Caller, scope: Scope, keys: readonly string[]): Promise<Result<{
     revision: Revision; values: Readonly<Record<string, Json>>; approvalRef: Ref; validUntil: Instant }>>
 }
+export type ProcedureBinding = { source: Ref; operation: string; operationKey: Id; requestId: Id;
+  target: Ref; targetRevision: Revision; intentDigest: string; profile: 'sha256-v1';
+  participants: readonly Ref[]; requiredRoutes: readonly Ref[]; policyRevisions: readonly Ref[] }
+export type ProcedureContext = { scope: Partition; actor: Ref; authority: Ref;
+  purpose: Code; correlationId: Id; deadline: Instant }
+export type ProcedureResult = {status:'verified';value:{case:Ref;binding:ProcedureBinding;
+  disposition:'approved'|'rejected'|'pending'|'contested'|'withdrawn'|'invalid';
+  qualification:'current'|'invalid'|'pending'|'unavailable';stageProofs:readonly Ref[];
+  audit:readonly Ref[];effectiveAt:Instant};revision:Revision;observedAt:Instant;validUntil:Instant} |
+  {status:'refused'|'unknown'|'unavailable';code:Code}
+export interface WorkflowProcedurePort {
+  getContentSecurityOutcome(c:ProcedureContext,x:{case:Ref;expectedBinding:ProcedureBinding}):
+    Promise<ProcedureResult>
+}
+// Public Policy types as declared in its root CONTRACT.md; only this typed
+// provider facet is selected. The source owns definition, exact operation facts and checks.
+export type GovernedPolicyPort<C> = Pick<import('@nuxt-layers/policy').PolicyService<C>,
+  'registerDefinitions'|'evaluatePolicy'|'qualifyEvaluation'>
 export interface CustodyPort {
   submit(c: Caller, assertion: { eventId: Id; type: Code; scope: Scope; action: Code;
     target: Ref; at: Instant; correlationId: Id; purpose: Code; outcome: Code;
     approvalRef?: Ref }): Promise<Result<{ receipt: Ref; durability: 'committed'|'unconfirmed' }>>
+  reconcile(c: Caller, input: { sourceEventId: Id; assertionFingerprint: Digest }):
+    Promise<Result<{ receipt: Ref; durability: 'committed'|'unconfirmed' }>>
 }
-export interface DiagnosticPort { record(input: { code: Code; eventId: Id; scope: Scope;
-  correlationId: Id; durationMs?: number; state?: Code; error?: ErrorCode;
-  detectorVersion?: Revision; count?: number }): void }
+export type DiagnosticReceipt = { status:'pending'|'filtered'|'accepted'|'rejected'|
+  'throttled'|'unavailable'|'uncertain'; durability:'unconfirmed'|'committed';
+  eventId:Id; recordId?:Id; code?:Code; observedAt?:Instant; acceptedAt?:Instant;
+  handoff:string; retry?:'no'|'conditional' }
+export interface DiagnosticPort {
+  record(input: { code: Code; eventId: Id; scope: Scope; operation: Code; occurredAt: Instant;
+    correlationId: Id; durationMs?: number; state?: Code; error?: ErrorCode;
+    detectorVersion?: Revision; count?: number }): DiagnosticReceipt
+  getReceipt(eventId: Id): Promise<DiagnosticReceipt>
+}
 export interface ConstraintPort {
   qualify(c: Caller, input: { scope: Scope; subject: Ref; action: Code;
     purpose: Code; at: Instant; recipient?: Ref }): Promise<Result<{
@@ -590,19 +622,34 @@ export interface EventPort { accept(claim: EventClaim): Promise<EventReceipt> }
 export type WorkResult = { outcome: 'completed'|'deferred'|'failed'|'unknown'; checkpoint?: Id }
 export type WorkContext = { scope: Partition; occurrenceId: Id; deadline: Instant; signal: AbortSignal }
 export type Task = { name: string; every: number; run(c: WorkContext): Promise<WorkResult> }
+export type ExternalContext = {scope:Partition;actor:Ref;authority:Ref;purpose:Code;
+  correlationId:Id;deadline:Instant}
+export type ExternalResult<T> = {status:'verified';value:T;observedAt:Instant;validUntil:Instant;
+  revision:Revision} | {status:'refused'|'unknown'|'unavailable';code:Code}
+export type ExternalCapability = {operation:Code;schemaVersion:1;mappingRevision:Revision;
+  providerVersion:Revision;categories:readonly Code[];formats:readonly Code[];
+  dispositionOperation:Code;recipient:Ref;region:Code;maxBytes:number;validUntil:Instant}
+export type ExternalSubmit = {connection:Ref;operation:Code;schemaVersion:1;mappingRevision:Revision;
+  operationKey:Id;resource:Ref;material:Material;grant:Grant;qualification:Ref;
+  checkId:string;checkVersion:Revision;purpose:Code;disclosureRef:Ref;deadline:Instant}
+export type ExternalObservation = {checkId:string;checkVersion:Revision;providerVersion:Revision;
+  observedAt:Instant;material:Material;classification:'no-match'|'indicator'|'inconclusive'|'unsupported'|'error';
+  categories:readonly Code[];coverage:readonly Code[];limitations:readonly Code[];
+  score?:{value:number;scale:Code;calibrationRef:Ref}}
+export type ExternalAttempt = {attempt:Ref;state:'pending'|'confirmed'|'refused'|'unknown';
+  material:Material;operationKey:Id;observation?:ExternalObservation;receipt?:Ref}
+export type ExternalDisposition = {state:'confirmed'|'pending'|'unknown';attempt:Ref;
+  operationKey:Id;receipt?:Ref}
 export interface ExternalDetectorBinding {
-  capabilities(c: Caller, connection: Ref): Promise<Result<readonly { operation: Code;
-    revision: Revision; categories: readonly Code[]; formats: readonly Code[] }[]>>;
-  submit(c: Caller, x: { connection: Ref; operation: Code; revision: Revision;
-    operationKey: Id; material: Material; grant: Grant; qualification: Ref;
-    purpose: Code; deadline: Instant }): Promise<Result<{ attempt: Ref;
-    state: 'pending'|'confirmed'|'refused'|'unknown'; findings?: readonly Finding[];
-    receipt?: Ref }>>;
-  reconcile(c: Caller, x: { attempt: Ref; operationKey: Id }): Promise<Result<{
-    state: 'pending'|'confirmed'|'refused'|'unknown'; findings?: readonly Finding[];
-    receipt?: Ref }>>;
-  dispose(c: Caller, x: { attempt: Ref; instruction: Ref; operationKey: Id }):
-    Promise<Result<{ state: 'confirmed'|'pending'|'unknown'; receipt?: Ref }>>;
+  capabilities(c:ExternalContext,connection:Ref):Promise<ExternalResult<readonly ExternalCapability[]>>
+  submit(c:ExternalContext,x:ExternalSubmit):Promise<ExternalResult<ExternalAttempt>>
+  reconcile(c:ExternalContext,x:{attempt:Ref;operationKey:Id}):Promise<ExternalResult<ExternalAttempt>>
+  dispose(c:ExternalContext,x:{attempt:Ref;instruction:Ref;operationKey:Id}):Promise<ExternalResult<ExternalDisposition>>
+}
+export interface ExternalProtectedRead {
+  open(c:ExternalContext,x:{resource:Ref;material:Material;grant:Grant;deadline:Instant}):
+    Promise<ExternalResult<{body:AsyncIterable<Uint8Array>;expiresAt:Instant}>>
+  release(c:ExternalContext,grant:Grant):Promise<ExternalResult<{disposition:'confirmed'|'unknown';receipt?:Ref}>>
 }
 export interface ObservationPort {
   record(name: string, value: number, labels?: Readonly<Record<string,string>>):
@@ -616,9 +663,11 @@ export interface CatalogueCache {
   invalidate(scope: Partition, revision: Revision): Promise<Result<{ removed: boolean }>>;
 }
 export interface ContentSecurityHost<E> {
-  pool: Pool; authority: AuthorityPort<E>; clock: ClockPort; configuration: PolicyPort;
+  pool: Pool; authority: AuthorityPort<E>; clock: ClockPort; configuration: ConfigurationPort;
   audit: CustodyPort; logging: DiagnosticPort; events: EventPort;
-  detectors: DetectorExecutionPort; inspection: SourceInspectionPort;
+  detectors: DetectorExecutionPort;
+  inspection: readonly { registration: SourceRegistration; port: SourceInspectionPort }[];
+  policy?: GovernedPolicyPort<E>; workflow?: WorkflowProcedurePort;
   legal?: ConstraintPort; privacy?: ConstraintPort;
   integrations?: ExternalDetectorBinding;
   observability?: ObservationPort; cache?: CatalogueCache;
@@ -628,8 +677,11 @@ export type Readiness = { state: 'ready'|'degraded'|'unavailable'; modes: readon
   mode: Code; ready: boolean; reasons: readonly Code[] }[] }
 export interface ContentSecurityRuntime<E> {
   service: ContentSecurityService<E>;
-  storageEligibility: StorageEligibility.StorageEligibilityFacet;
+  storageEligibility: StorageEligibilityFacet;
+  commentAssessmentFor(context: E): Promise<Result<CommentAssessmentBinding>>;
+  externalProtectedRead: ExternalProtectedRead;
   cooperation: Cooperation<E>;
+  reportSource: import('@nuxt-layers/reporting/contracts').ReportSource;
   initialise(): Promise<Result<Readiness>>;
   readiness(): Promise<Result<Readiness>>;
   relay(): Promise<Result<{ accepted: number; pending: number }>>;
@@ -641,7 +693,9 @@ export declare function composeContentSecurity<E>(host: ContentSecurityHost<E>):
 // composeContentSecurityNuxt<E>(host: ContentSecurityHost<E>, nitroApp: NitroApp): ContentSecurityRuntime<E>
 ~~~
 
-UUID Generator, Error Normalisation and Cryptographic are ordinary declared framework-independent public library dependencies (no host wrapper that duplicates them). For exact bytes verify using Cryptographic's qualified digest API; never weaken or use digest as authority. The host supplies trusted authority/time inputs and approved cryptographic policy required by these providers. The external detector binding above is an owner-local requirement, not a purported Integrations export; it is disabled until reconciled with Integrations' authoritative contract. The cache and observation ports likewise only project published provider contracts and never grant clearance. Reporting consumes owner-native qualified report contributions via the published ReportSource surface, not a synchronous runtime dependency. The detector port is the owned isolated execution boundary; it is not a host-selected safety verdict: Content Security qualifies approved engines, verifies findings, applies floors and owns retry, disclosure, integration, fencing, isolation and validity. A reference/stream grant may not give arbitrary storage or network access. Local execution resources are always required; an external check additionally requires Integrations, explicit qualified legal/privacy authority and recipient transfer constraints. Optional cache, reports and telemetry use the published provider contracts described below; no requirement on their availability for core correctness.
+UUID Generator, Error Normalisation and Cryptographic are ordinary declared framework-independent public library dependencies (no host wrapper that duplicates them). For exact bytes verify using Cryptographic's qualified digest API; never weaken or use digest as authority. The host supplies trusted authority/time inputs and approved cryptographic policy required by these providers. The external detector binding is the exact owner-published ContentSecurityDetectorV1.Service projection (the provider accepts a general string checkId; callers use only qualified CheckId values). ExternalProtectedRead is the selected approved source/Content Security contribution to that provider; it independently checks the registered source, recipient, current grant, exact immutable material, disclosure and deadline. Content Security validates qualified provider observations, maps only current named check coverage to a finding and independently applies the effective mandatory matrix. No external observation becomes automatic clearance. Use provider-owned attempt/key and confirmed deletion receipts; pending/unknown reconcile before retransmission. External mode is disabled unless current integration capability, approved detector, transfer authority and resource readiness qualify. The cache and observation ports likewise only project published provider contracts and never grant clearance. Reporting consumes owner-native qualified report contributions via the published ReportSource surface, not a synchronous runtime dependency. The detector port is the owned isolated execution boundary; it is not a host-selected safety verdict: Content Security qualifies approved engines, verifies findings, applies floors and owns retry, disclosure, integration, fencing, isolation and validity. A reference/stream grant may not give arbitrary storage or network access. For each external transfer validate the provider capability's recipient, region, exact operation/schema/mapping/provider versions, size, limits and supported disposition operation; an observation with unsupported version, unknown score scale, incomplete coverage, mismatched digest or absent required deletion capability cannot produce a clear mandatory finding. Local execution resources are always required; an external check additionally requires Integrations, explicit qualified legal/privacy authority and recipient transfer constraints. Optional cache, reports and telemetry use the published provider contracts described below; no requirement on their availability for core correctness.
+
+Logging maps the approved source codes to the provider's exact registered DiagnosticDefinition/DiagnosticInput, source content-security, version 1, category operational-diagnostic, restricted classification and technical-operation purpose. Use source-bound actual scope, occurrenceTime and verified time evidence, operation name and correlation; approved current policy references, bounded count/duration and enumerated state/error/detector version only. Submit returns the qualified DiagnosticReceipt; pending/filtered or unconfirmed is not Logging custody, reconcile by eventId. Do not treat logging acknowledgement as evidence or roll back committed state on logging loss.
 
 The runtime exposes exactly one composition operation; construction validates structure without admitting work. Initialise performs readiness checks and starts only eligible modes; invalid mandatory binding throws a safe invalid-input error at construction or returns qualified failure during initialisation. Shutdown prevents new acceptance, fences and preserves recoverable work. Scheduler registers returned tasks (milliseconds interval: due/expiry and grant cleanup 60,000; receipt reconciliation 300,000; qualification and retention 86,400,000, with bounded scoped batches). The owner drains its committed outbox through relay only, never via host database reads; Message Queue acceptance confirms custody, not source action. Due work and invalidation are owner-owned. Optional Nuxt entry exports the default layer declaration and `composeContentSecurityNuxt(host, nitroApp)` with identical runtime result, attaches lifecycle, registers the protected adapter only when enabled and workspace only when separately enabled. Presentation requires HTTP adapter selected with the same authority, UI and Theme Manager. No second compose call.
 
@@ -649,11 +703,17 @@ The runtime exposes exactly one composition operation; construction validates st
 
 `ContentSecurityAssessmentStatus` is the independently embeddable component, registered through the Nuxt contribution (typed `#components` import). Props: `scope: Scope`, `assessmentId: Id`, `refreshKey?: string`; emits `updated` carrying the minimised `Summary`, `unavailable` carrying the safe `ErrorCode`, and `review-requested` with `{assessmentId, scope}` to the owning source. No slots containing raw evidence; default rendering is inert, accessible qualified status with refresh/loading, pending, incomplete, stale, unavailable and denied states. Source handles review/resubmission, not component. No direct browser use of service exports. The optional routes and actions are precisely those in §6, with all state changes through §3 operations and their permissions. Core deployment contributes help/message resource metadata but no routes, Vue dependency or UI state. Resources themselves are implementation deliverables, not claimed present.
 
+### Registered source and governed procedure composition
+
+SourceRegistration is a trusted declarative contribution, not a grant. The host supplies the selected source owners' public inspection contributions in the inspection array; Content Security owns dispatch/registration, rejects conflicting duplicates, validates source scope and never asks the host to implement a business adapter. The source owner provides its registered SourceInspectionPort implementation, bound to actual scoped immutable material and verified source identity. Content Security routes by the declared owner/resource/scope and never executes client callbacks. Validate the Grant.reference against one request identity, exact revision/digest/size/part manifest, recipient, purpose, transfer constraints and expiry. For accepted asynchronous work a grant must permit reopening the exact bytes or the service must already hold a verified complete bounded isolated temporary snapshot under that same grant. Direct stream must not be durably accepted with no authorised way to finish. A one-shot stream that cannot satisfy these conditions refuses without promising async success. Source revocation fences further reads immediately; release exactly once logically, reconcile uncertain or duplicate disposition, record separately from assessment. Registration absent, different owner, expired or unknown grant means refused/incomplete. Do not allocate a synthetic tenant/group. Receive the owner notices and emit the approved scoped events; source sequence is scoped by registered owner and partition. Source gates current evidence and independently enforces on exact revision at its commit. Lost notices require current query and reconciliation.
+
+IAM's ContentSecurityAuthorityV1.Port supplies the exact Caller and AuthorityDecision. Revalidate current member standing, source scope, purpose, resource revision, decision reference and expiry; for designated high-risk human actions require aal2 and both authenticatedAt and phishingResistantAt within ten minutes (or stronger rule), unexpired assertion and decision. Non-human service uses scoped current authenticated identity and separately verified human approval where required; service or guest cannot acquire human assurance. No direct API bypass. Policy and Workflow are conditional when applicable: Content Security extracts exact registered source facts and obtains qualified current Policy evaluatePolicy/qualifyEvaluation, requiredProcedures and policy revisions. Where a procedure applies use existing Workflow case admission, then getContentSecurityOutcome with exact ProcedureBinding, target revision, canonical sha256-v1 intent, operation/key, participant and required route/policy revisions. Only verified current approved, each required route covered by current stage proof, required independent Audit receipt and unexpired qualification can satisfy. Re-evaluate policy and recheck source revision/authority immediately before effect. No proof from missing policy, stale case, client status, IAM allow or a timeout. Independently established not-required permits only the no-procedure branch; unknown applicability denies. Do not move approval into IAM or host code. No additional business route.
+
 ### Reconciliation, compatibility and independent acceptance
 
 The intentionally preserved Storage facet in §9 is an additional view of core eligibility: publication, signed delivery and disclosure map to exposure, requiring current admission and applicable exposure evidence, independent source authority and the exact immutable Storage material. Its group/tenant/region properties cannot create cross-tenant access or require fictitious groups in core requests. For non-eligible results its historic required expiry is the checked instant or earlier, never positive validity. Return unknown when current qualified time is unavailable, with the input deadline as an upper bound, never eligible. Preserve the exact existing signature; expose it separately as `runtime.storageEligibility` with type `StorageEligibility.StorageEligibilityFacet` (types in namespace `StorageEligibility` to avoid replacing core type names). No runtime dependency of Storage on Content Security.
 
-Test substitutes implement the same operations, closed results, scope, permission, retry, idempotency, terminal state, validity, invalidation sequencing and degradation. They may deterministically simulate detector and provider outcomes only in isolated verification; no substitute approves production material. Independently exercise all 25 operations, 9 event variants, all enumerated errors, 12 check families, both stages, missing/unsupported coverage, replay conflicts, destructive and disclosure actions, retained history, lease/expiry races, scope isolation, provider outages and every acceptance criterion in §7. No test or build has been executed for this documentation.
+Test substitutes implement the same operations, closed results, scope, permission, retry, idempotency, terminal state, validity, invalidation sequencing and degradation. They may deterministically simulate detector and provider outcomes only in isolated verification; no substitute approves production material. Independently exercise all 25 operations, 9 event variants, all enumerated errors, 12 check families, both stages, missing/unsupported coverage, replay conflicts, destructive and disclosure actions, retained history, lease/expiry races, scope isolation, provider outages and every acceptance criterion in §7. No implementation, tests, builds or CI were executed for this documentation reconciliation.
 
 ### Settings and incoming cooperation types
 
@@ -708,28 +768,30 @@ Versions below are interface compatibility identifiers, not released package ver
 | Clock 1 | createRequiredClock(provider) / now(); separately verify infrastructure time assurance; monotonic duration is host resource, not Clock time. Invalid/stale readings block effects. |
 | UUIDGenerator 1 | generateUuid(v4|v7), exact existing UUID binding in §9. |
 | ErrorNormalisation 1 | normaliseError(request) schema 1 and formatStandardError; declare exact owner codes, category/severity/outcome. No raw exception fall-through. |
-| IAMIntegration 1 | ScopedTechnicalIAM.resolveCaller / resolveContext / decide; trusted actual installation/tenant/group; verify exact action, revision, evidence, expiry and assurance. Legacy suite and incomplete procedure/recency binding: owner reconciliation required; refuse when absent. |
+| IAMIntegration 1 | ScopedTechnicalIAM.resolveCaller / resolveContext / decide; trusted actual installation/tenant/group; verify exact action, revision, evidence, expiry and assurance. ContentSecurityAuthorityV1.Port published; qualified exact caller/decision and recency, source scope and explicit refusal. Procedure is independently qualified by Policy and Workflow. |
 | Configuration 2 | ResourceSettings.resolveEffective(caller,{context,keys,atomicRequired:true}), registerResourceContext, qualified revision and approvals; partial, invalid, stale are unavailable; no local settings authority. |
 | Audit 1 | Audit.submit(event, assertion), reconcileReceipt(event,{sourceEventId,assertionFingerprint}); register each versioned source code; only verified committed receipt clears pre-effect gate; keep durable intent otherwise. |
-| Logging 1 | LoggingService.submit(DiagnosticInput), submitDurable/getReceipt where needed; pending/filtered not accepted. Published producer facet provisional, exact source definitions and projection need confirmation; degradation never reverses commitment. |
+| Logging 1 | LoggingService.submit(DiagnosticInput), submitDurable/getReceipt where needed; pending/filtered not accepted. Content Security version-1 producer codes and policy-bound DiagnosticDefinition/DiagnosticInput mapping published by Logging; map warning to warn, critical to fatal; degradation never reverses commitment. |
 | MessageQueue 1 | handoff(context, MqClaim, MqSourceClaimPort); verifyCommitted/checkpoint and acceptDelivery; positive accepted/duplicate receipt with stable event ID confirms custody, not source disposition; checkpoint unknown reconciles. Scope and classification validated independently. |
 | Scheduler 1 | Task / Contribution (owner, tasks, bindings, resolveTaskCaller, classifyTaskResult, scope, snapshotRevision) plus registerSchedule. Owner tasks registered using exact published scheduler types and qualified invocation; no host business relay; unknown completion is unknown. |
 | Cryptographic 1 | generateDigest({ ...Request, content }) and verifyDigest({ ...Request, content, expected }); qualified profile, exact stream length, SHA-256 minimum; verify digest bytes; unsupported/refused/uncertain denies. No private cipher or weaker substitute. |
+| Policy 1 | evaluatePolicy/qualifyEvaluation, registerDefinitions; current exact operation binding, requirement and revisions, no missing coverage waiver. Conditional governed action. |
+| Workflow 1 | ContentSecurityProcedureV1.Service.getContentSecurityOutcome; qualified current approved, exact intent and routes with stage/Audit proof; unknown or absent refuses. Conditional procedure-gated action. |
 | LegalCompliance 1 | getQualifiedConstraints with ConstraintQuery/QualifiedConstraint; current effective interval, restrictions, holds and complete coverage. Unknown is never not-applicable. Applicable legal conditions fail closed. |
 | Privacy 1 | resolveProcessing, resolveDisclosure, resolveRetention; same purpose, exact resource, actor, category, qualified recipient/region and hold; no use beyond authorised actions, retention is not disclosure. Owner receives lawful disposition instructions and reports qualified copy status. |
-| Integrations 1 | getOperationCapabilities, submitProviderOperation, getAttempt/getReceipt, reconcileAttempt. Existing Booking/Privacy/Subscription facets do not define qualified detector streaming or callback/deletion protocol; external screening unavailable pending owner confirmation of exact registered check/transfer/deletion schemas. No arbitrary vendor API. |
-| StorageService 2 | storageFor('content-security').get(context,{ref}) / head; protected scoped read only, no public URL, source grant separately checked; preserve exact length/digest/type/revision. Source-owned admission and expiry; no reverse import. Source grant disposal semantics require source-specific review. |
+| Integrations 1 | ContentSecurityDetectorV1.Service and ProtectedRead exact shapes published; scoped capability, submit, reconcile and dispose over registered provider-operation, receipt/deletion; unknown or unverified result never permits affected check. |
+| StorageService 2 | storageFor('content-security').get(context,{ref}) / head; protected scoped read only, no public URL, source grant separately checked; preserve exact length/digest/type/revision. Source-owned admission and expiry; no reverse import. Source grant open/release and disposition defined by registered owner contribution; no reverse import. |
 | Reporting 1 | ReportSource declaration/readSnapshot/readBatch/verifyCurrent; native aggregates with explicit suppression, scope and watermark. No runtime dependency on Reporting for queries. |
 | Observability 1 | Recorder.record/flush: declared measures, safe labels, queued/dropped/disabled not proof; native readiness unaffected. |
 | Caching 1 | CacheHandle.lookup/store/invalidate scoped declared namespace; never cache eligibility, authority or raw evidence; only non-sensitive derived values per §3. |
 | SemanticPresentationTheme 1 | Effective theme token vocabulary/useThemeRuntime; current public one-call composition is blocked; optional workspace not accepted until provider supported. No Theme Manager changes. |
 | UI 1 | Documented #components UiBadge, UiAlert, UiButton, UiTable, etc.; shared accessible tokens; current development subset only; optional workspace requires accepted compatible UI and theme. |
 
-Source owners (Publisher, Comments Engine, Media, course, Marketplace, Reviews, Content Editor, Federation and other eligible callers) own grants and immutable material, authority and enforcement. They invoke requestAssessment, getEligibility and listInvalidations, and receive scoped event facts; Moderation independently retrieves restricted evidence or requests reassessment, never changes a finding. Federation independently verifies remote provenance and does local mandatory checks. Neither side imports the other's internals or waits on source action to answer eligibility. Source-specific exact grant/disposal callbacks and event intake registration need owner-by-owner reconciliation before operational use. Do not infer compatibility from a conceptual relationship.
+Source owners (Publisher, Comments Engine, Media, Course, Marketplace, Reviews, Federation, Mailer and other eligible callers) own grants and immutable material, authority and enforcement. They invoke requestAssessment, getEligibility and listInvalidations, and receive scoped event facts; Moderation independently retrieves restricted evidence or requests reassessment, never changes a finding. Federation independently verifies remote provenance and does local mandatory checks. Neither side imports the other's internals or waits on source action to answer eligibility. The authoritative design and corresponding source contract facets establish the common grant/disposal and event input binding. Reviews lacks a published owner contract; its approved conceptual design establishes the same exact interaction for independent consumption and must be reflected in its pending owner contract before runtime integration. Content Editor only displays qualified source-owned outcomes and is not a direct dependency. Do not infer operational compatibility from a published target.
 
-Outstanding authoritative issues: IAM target suite currently retains legacy host contract and does not establish the complete procedure/assurance binding; Integrations published facets do not establish a general detector-stream and revocation/deletion contract; Logging owner facet is provisional; source-specific grant and event bindings require owner acceptance; Theme Manager lacks supported composition (left untouched). These prevent declaring every affected inter-artefact binding reconciled. Do not invent provider protocols or use test-only ports in production. Resolve through the owning conceptual record/contracts, only with owner authorisation; no other repositories changed in this PR.
+**Reconciliation status.** The scoped target supplier interfaces are specified at their owners and reflected here; existing target and legacy implementation states remain distinct. No accepted production service or qualified detector is inferred. Theme Manager remains untouched: the optional workspace consumes its published effective semantic vocabulary, is disabled by default and cannot activate until the selected provider composition is operationally accepted. This is a deployment readiness condition, not a requirement to change Theme Manager or weaken the headless contract. Neither Reviews' unpublished full contract nor separate editor contract is required to implement Content Security or isolated source substitutes; subsequent owner contract adoption must preserve these interfaces. All selected-mode integrations require compatible implementation acceptance at G2–G4.
 
-## 9. Preserved Storage and UUID compatibility facets
+## 9. Preserved Storage, UUID and Comments Engine compatibility facets
 
 This bounded coordination contract derives from the approved Content Security conceptual design (Resources). Compatibility 1 target; preserved compatibility facet, not a release or implementation claim. No new provider protocol or browser grant.
 
@@ -745,6 +807,7 @@ export interface StorageEligibilityFacet {
  getEligibility(c:EligibilityContext,input:{material:Material;stage:Stage;assessmentRef?:string}):Promise<EligibilityResult>
 }
 }
+export type StorageEligibilityFacet = StorageEligibility.StorageEligibilityFacet
 ```
 
 This is a bounded projection of approved getEligibility, not permission to inspect or disclose. Trusted server context, source registration and exact immutable material required. Eligible only for current completed required checks bound to source/revision/digest, stage, scope, current policy and validity; missing, stale, omitted mandatory check, indicator, incomplete or unavailable returns unknown/ineligible, never pass. Content Security owns assessment, invalidation and technical eligibility; source owns use and publication authority, obtains the verdict independently then issues Files eligibility referencing source decision and qualified assessment. Storage verifies exact digest/size/type, revision, stage and current provenance, not scanner implementation. Protected staging for assessment may occur under independent admission/write authority and is not public custody. No Storage-to-Content Security runtime dependency; no cyclic custody, raw scanner output, secret URL or content in decision. The complete owner target is specified in §§1–8.
@@ -756,3 +819,43 @@ Provider: `UUIDGenerator` contract version 1 (`1.0.0-target`), root package `@nu
 Use the synchronous `generate-uuid` operation, `generateUuid(version)` with the owner's selected supported version (4 or 7); where no limiting version is specified, the provider default is 7. Accept only `result.ok === true` with the selected or default supported version, RFC variant 2, canonical lowercase `result.value.text` and matching 16-octet bytes; project the text to any existing owner-local ID-only binding. Do not change existing owner-local signatures or pass business context into the UUID library. No new host business service or provider API is implied.
 
 Refuse the affected new allocation or admission using the owner's existing failure result; do not fabricate an identifier or silently fall back. Map `ok: false` or invalid provider output safely at the owner boundary without disclosing raw identifiers or provider exceptions. The record owner enforces scope and atomic uniqueness; retry a confirmed collision only within its bounded policy, never overwrite, and preserve an already allocated identifier on command replay or import. UUID validity does not grant access, prove existence, or establish trusted time. Test-only substitutes reproduce both successful and failed typed results; operational use requires independently accepted compatible revisions.
+
+### Comments Engine text assessment binding (target version 1)
+
+Compatibility 1, target server-only projection for Comments Engine. This is additive to existing public interfaces and is not implementation or acceptance evidence. It is a reusable owner-supplied binding of the named conceptual operations, not a new browser endpoint, host business adapter or reverse dependency. No private imports.
+ 
+```ts
+export namespace CommentAssessment {
+export type Id = string
+export type Token = string
+export type Instant = string
+export type Scope = { installationId: Id; ownership: 'installation' } |
+  { installationId: Id; ownership: 'group'; tenantId: Id; groupId: Id }
+export type Resolution<T> = {status:'qualified';value:T;validUntil:Instant} |
+  {status:'absent'|'denied'|'unknown'}
+}
+```
+
+UUIDs canonical RFC 9562; tokens non-empty and at most 256 UTF-8 bytes; times UTC ISO 8601. Closed version-1 objects; reject malformed, unknown fields and mismatched scope. Caller/workload, permissions, current standing and assurance come from verified server context bound at composition, never a supplied ID or token. A qualified response expires at the earliest source, policy, evidence or authority expiry. Absent/denied/unknown never grants permission; conceal inaccessible existence. Bounded requests and deadlines; unknown commitment requires lookup/reconciliation of the original operation, never new-key retry. Independent test doubles reproduce permission, scope, expiry, invalidation, failure and uncertain outcomes; no production substitute.
+
+The approved service design (section 3 requestAssessment, getEligibility, listInvalidations) owns technical findings; Comments Engine owns immutable text revision, its release and local moderation. Expose the `assessment-request`/assessment-query projection below from the composed Content Security service, bound once to the registered source workload. Use the existing source material-grant model; no raw unauthorised input, store or browser upload.
+
+```ts
+import type { RichTextNode } from '@nuxt-layers/rich-text'
+export namespace CommentAssessment {
+export type SafeBody = {format:'plain';body:string}|{format:'inline';body:RichTextNode[]}
+export type Assessment = { revisionId:Id; assessmentRef:Token; verdict:'clear'|'adverse'|'unknown';
+ providerVersion:Token; checkVersion:Token; expiresAt:Instant; provenance:Token }
+export type CommentAssessmentInput = {revisionId:Id;scope:Scope;content:SafeBody;
+ profile:Token;operationId:Id}
+export interface CommentAssessmentBinding {
+ assess(input:CommentAssessmentInput):Promise<Resolution<Assessment>>
+}
+}
+export type CommentAssessmentBinding = CommentAssessment.CommentAssessmentBinding
+```
+
+The binding validates exact canonical validated text or safe Inline tree, the registered immutable source revision, digest, size, profile, purpose, stage (pre-publication/revision release), and source disclosure grant before requesting assessment. Source text ≤8,000 Unicode scalars and 64 KiB encoded input; reject unsupported format or policy, no attachment/HTML or external fetch. Provider computes/verifies canonical material digest and scopes operationId to source and scope. Same key and intent recalls the original assessment; changed intent conflicts (denied), no duplicate work. Resolve the same ID via getAssessment/getEligibility on repeat; accepted or interrupted work yields unknown until terminal, current evidence exists. Map eligible/current complete required checks to clear; confirmed adverse/ineligible to adverse only with attributable current finding; pending, detector outage, stale, unqualified, incomplete or omitted required checks to unknown. Output references provider/check versions, exact revision and expiry; no detector details or body. For release, assess again against current effective profile, getEligibility and invalidations; do not use a historical clear. At-least-once invalidation requires recheck; source may retain pending or restricted state; never automatically publish. An assessment is not legal clearance, case disposition or source permission. Existing Storage-facing projection is unchanged.
+
+
+The owner runtime exposes commentAssessmentFor(trusted source Context) to obtain the original source-bound assess(input) signature; no host implements the assessment or bypasses the source grant. Preserve RichTextNode as a compile-time-only reference to Rich Text's public types, not an additional runtime service. If admission and exposure are both required, clear is impossible until both current qualified gates are satisfied. No direct content persistence or invented pre-publication check.

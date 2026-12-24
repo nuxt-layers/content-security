@@ -78,6 +78,26 @@ Normative for the respective selected bindings; target or incomplete contracts d
 | SemanticPresentationTheme | 1 | [CONTRACT.md](https://github.com/nuxt-layers/theme-manager/blob/master/CONTRACT.md) |
 | UI | 1 | [CONTRACT.md](https://github.com/nuxt-layers/ui/blob/master/CONTRACT.md) |
 
+| Policy | 1 | [CONTRACT.md](https://github.com/nuxt-layers/policy/blob/master/CONTRACT.md) |
+| Workflow | 1 | [CONTRACT.md](https://github.com/nuxt-layers/workflow/blob/master/CONTRACT.md) |
+| Rich Text | Type-only compatibility for the existing Comments Engine facet; no runtime provider | [CONTRACT.md](https://github.com/nuxt-layers/rich-text/blob/master/CONTRACT.md) |
+
+## Source-owner contract cooperation
+
+| Owner | Authority |
+|---|---|
+| publisher | [CONTRACT.md](https://github.com/nuxt-layers/publisher/blob/master/CONTRACT.md) |
+| comments-engine | [CONTRACT.md](https://github.com/nuxt-layers/comments-engine/blob/master/CONTRACT.md) |
+| media | [CONTRACT.md](https://github.com/nuxt-layers/media/blob/master/CONTRACT.md) |
+| course | [CONTRACT.md](https://github.com/nuxt-layers/course/blob/master/CONTRACT.md) |
+| marketplace | [CONTRACT.md](https://github.com/nuxt-layers/marketplace/blob/master/CONTRACT.md) |
+| federation | [CONTRACT.md](https://github.com/nuxt-layers/federation/blob/master/CONTRACT.md) |
+| moderation | [CONTRACT.md](https://github.com/nuxt-layers/moderation/blob/master/CONTRACT.md) |
+| mailer | [CONTRACT.md](https://github.com/nuxt-layers/mailer/blob/master/CONTRACT.md) |
+| storage | [CONTRACT.md](https://github.com/nuxt-layers/storage/blob/master/CONTRACT.md) |
+| Reviews | [Approved conceptual design](https://github.com/nuxt-layers/architecture/blob/master/docs/capabilities/reviews/capability-record.md); full owner contract not yet published |
+| Content Editor | [Approved conceptual design](https://github.com/nuxt-layers/architecture/blob/master/docs/presentation/content-editor/presentation-record.md); no direct assessment dependency |
+
 ## Informative technical references
 
 The governing design qualifies applicability; these references are not independent legal advice or a claim of scanner or statutory compliance.

@@ -222,11 +222,30 @@
         "interaction-primitives"
       ],
       "purpose": "Shared components for optional workspace."
+    },
+    {
+      "capability": "Policy",
+      "contractVersion": "1",
+      "optional": true,
+      "interfaces": [
+        "policy-evaluation"
+      ],
+      "purpose": "Current exact governed procedure applicability and requirements; conditional selected mode."
+    },
+    {
+      "capability": "Workflow",
+      "contractVersion": "1",
+      "optional": true,
+      "interfaces": [
+        "approval-outcome"
+      ],
+      "purpose": "Current scoped exact-intent procedure completion; conditional where required."
     }
   ],
   "publicExports": [
     ".",
     "./core",
+    "./contracts",
     "./nuxt"
   ],
   "ports": [
@@ -265,7 +284,8 @@
     },
     {
       "port": "inspection",
-      "optional": false
+      "optional": false,
+      "purpose": "Registered source-owned scoped inspection contributions and actual grant disposition"
     },
     {
       "port": "legal",
@@ -278,7 +298,7 @@
     {
       "port": "integrations",
       "optional": true,
-      "purpose": "Approved external detector mode; unavailable until reconciled"
+      "purpose": "Approved external detector transfer, observation and disposition when selected; fail closed"
     },
     {
       "port": "observability",
@@ -289,6 +309,16 @@
       "port": "cache",
       "optional": true,
       "purpose": "Disposable non-sensitive scoped projections"
+    },
+    {
+      "port": "policy",
+      "optional": true,
+      "purpose": "Current governed requirement qualification where applicable"
+    },
+    {
+      "port": "workflow",
+      "optional": true,
+      "purpose": "Current exact-intent approval outcome where required"
     }
   ],
   "integration": {

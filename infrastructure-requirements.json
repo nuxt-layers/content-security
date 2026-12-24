@@ -1,0 +1,62 @@
+{
+  "schemaVersion": 1,
+  "artefact": "content-security",
+  "requirements": [
+    {
+      "id": "application-postgresql",
+      "kind": "postgresql",
+      "port": "pool",
+      "contract": "CONTRACT.md",
+      "compatibility": "PostgreSQL 18, pg-compatible; content_security schema, scoped migration/runtime/diagnostic credentials, RLS, durable transactions and recovery",
+      "optional": false,
+      "failureBehavior": "Refuse new commitments and current eligibility; recover and reconcile before resuming."
+    },
+    {
+      "id": "qualified-time",
+      "kind": "trusted-time",
+      "port": "clock",
+      "contract": "CONTRACT.md",
+      "compatibility": "Qualified UTC assurance from selected environment plus bounded monotonic elapsed clock; no unqualified fallback",
+      "optional": false,
+      "failureBehavior": "Refuse time-dependent work, invalidate clearance and stop on monotonic deadline."
+    },
+    {
+      "id": "isolated-detector-execution",
+      "kind": "isolated-worker",
+      "port": "detectors",
+      "contract": "CONTRACT.md",
+      "compatibility": "Bounded CPU/memory/ephemeral disk/time, deny default egress, no untrusted code execution, isolated least-privilege qualified engines, reference 4 vCPU/8 GiB deployment",
+      "optional": false,
+      "failureBehavior": "Refuse affected work or report incomplete; no unqualified result."
+    },
+    {
+      "id": "temporary-inspection",
+      "kind": "protected-ephemeral-storage",
+      "port": "inspection",
+      "contract": "CONTRACT.md",
+      "compatibility": "Source-controlled immutable bounded stream or isolated reference, expiry and confirmed disposition; no ordinary durable content",
+      "optional": false,
+      "failureBehavior": "Refuse read/transfer and report incomplete; reconcile uncertain disposition."
+    },
+    {
+      "id": "local-malware",
+      "kind": "qualified-malware-engine",
+      "port": "detectors",
+      "contract": "CONTRACT.md",
+      "compatibility": "Required for selected file mode; isolated approved engine and authenticated current intelligence, modality-qualified; no mandatory vendor",
+      "optional": true,
+      "absenceBehavior": "Non-file modes may continue; refuse affected file admission.",
+      "failureBehavior": "Incomplete/unavailable mandatory malware check never permits admission."
+    },
+    {
+      "id": "external-egress",
+      "kind": "restricted-egress",
+      "port": "detectors",
+      "contract": "CONTRACT.md",
+      "compatibility": "Only selected approved external detector/link observation; permitted destination, verified TLS/DNS/redirect constraints and region/retention bounds; no general outbound network",
+      "optional": true,
+      "absenceBehavior": "Local checks continue; required external or network-dependent coverage remains unavailable.",
+      "failureBehavior": "Refuse unauthorised transfer or report incomplete; reconcile uncertainty."
+    }
+  ]
+}
